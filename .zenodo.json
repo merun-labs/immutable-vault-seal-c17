@@ -1,0 +1,31 @@
+{
+  "title": "immutable-vault-seal-c17: Physical Workspace Segregation, Disposable Builds, and Immutable .SEALED Vaults: Fail-Closed Supply-Chain Verification in ISO C17 and Z3",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "1.0.0",
+  "license": "cc-by-4.0",
+  "creators": [
+    {
+      "name": "Morbeck, R.",
+      "affiliation": "Merun Labs, Brasília, DF, Brazil",
+      "orcid": "0009-0009-8291-4263"
+    }
+  ],
+  "keywords": [
+    "Supply-Chain Security",
+    "Immutable Vaults",
+    "SHA-256 Manifests",
+    "Constant-Time Comparison",
+    "Z3 SMT",
+    "ISO C17",
+    "ISA Gate"
+  ],
+  "description": "Local-first software supply chains frequently mix source trees, disposable build artifacts, and released archives under ad-hoc scripts vulnerable to path traversal, CRLF/BOM drift, dual-case hex malleability, and duplicate or truncated manifest rows. We present a zero-dependency, zero-malloc, Zero-FP ISO C17 verifier enforcing three-plane physical segregation (work, _build, _vault), strict lowercase LF-terminated SHA-256 manifest parsing, branchless constant-time 256-bit digest equality, and strict lexicographic ordering. Six Z3 5.5.0 proofs (2 SAT + 4 UNSAT, including an 8-byte symbolic DFA segment proof) discharge path-bypass, hex-bijection, constant-time equality, and duplicate-freedom invariants. Six-class ISA Gate v1.2 certifies 0 FP/FMA/DIV/CHK/EVEX on MSVC 19.50 and GCC 13.3.0 with bit-identical FNV-64 parity (0x9c3806791a6d587e). Paired ABBA runs (2,000 entries, r=15, Core 2) show 17.95x speedup on MSVC (4398.5 to 245.6 ns/entry, rIQR 1.16%) and 10.10x on GCC (2207.2 to 221.4 ns/entry, rIQR 1.68%).",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/merun-labs/immutable-vault-seal-c17",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    }
+  ]
+}

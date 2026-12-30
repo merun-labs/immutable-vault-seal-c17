@@ -1,0 +1,18 @@
+ADVERSARIAL_PLANE=12/12 SHA256_NIST=1 FAILCLOSED_MANIFEST=8/8 FUZZ_L2=10000/10000
+PARITY_OK entries=2000 bytes=182000 fnv64=0x9c3806791a6d587e
+ABBA r=01 base_ns=2379.82 cand_ns=235.17 ratio=10.1198
+ABBA r=02 base_ns=2270.17 cand_ns=227.70 ratio=9.9700
+ABBA r=03 base_ns=2304.44 cand_ns=227.26 ratio=10.1400
+ABBA r=04 base_ns=2207.23 cand_ns=221.31 ratio=9.9734
+ABBA r=05 base_ns=2204.10 cand_ns=220.27 ratio=10.0063
+ABBA r=06 base_ns=2235.28 cand_ns=221.37 ratio=10.0974
+ABBA r=07 base_ns=2206.34 cand_ns=218.97 ratio=10.0758
+ABBA r=08 base_ns=2197.80 cand_ns=217.04 ratio=10.1264
+ABBA r=09 base_ns=2199.42 cand_ns=247.41 ratio=8.8896
+ABBA r=10 base_ns=2200.90 cand_ns=216.46 ratio=10.1675
+ABBA r=11 base_ns=2219.12 cand_ns=218.46 ratio=10.1581
+ABBA r=12 base_ns=2265.27 cand_ns=223.92 ratio=10.1164
+ABBA r=13 base_ns=2257.38 cand_ns=222.39 ratio=10.1506
+ABBA r=14 base_ns=2199.08 cand_ns=226.40 ratio=9.7133
+ABBA r=15 base_ns=2194.50 cand_ns=220.55 ratio=9.9503
+SINK=0x0000000000000000

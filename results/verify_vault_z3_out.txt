@@ -1,0 +1,8 @@
+Z3_VERSION=5.5.0 ELAPSED_MS=82.2
+  P1 | SAT   | Naive prefix bypass                | witness='_vault/..' accepted by strncmp('_vault/',7)
+  P2 | SAT   | Dual-case hex malleability         | 'd' != 'D' both decode to nibble 13
+  P3 | UNSAT | Branchless lowercase hex bijection | Exact C17 mask decoder bijective on [0-9a-f] -> 0..15; -1 elsewhere
+  P4 | UNSAT | Constant-time 256-bit equality     | ((OR_i(a_i^b_i) - 1) >> 31) == 1 <-> forall i, a_i == b_i
+  P5 | UNSAT | Fail-closed path sanitizer         | 8-byte symbolic DFA: 0 bypasses for root/UNC/':'/ctrl/'//'/'..'/. /rogue '_'
+  P6 | UNSAT | Strict order uniqueness            | a < b < c implies pairwise distinct & canonical unique manifest
+Z3_SUITE_PASS=6/6 (2 SAT + 4 UNSAT)

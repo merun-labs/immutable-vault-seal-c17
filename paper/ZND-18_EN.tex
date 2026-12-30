@@ -1,0 +1,127 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[en]{merun_paper}
+
+\papercode{ZND-18}
+\paperversion{v1.0}
+\paperdate{December 29, 2026}
+\paperdoi{Artifact v1.0 $\cdot$ ORCID: 0009-0009-8291-4263}
+\papersubtitle{Three-Plane Path Isolation, Constant-Time Digest Verification, \texttt{Z3} DFA Proofs, and Cross-OS ABBA Performance}
+
+\begin{document}
+\emergencystretch=2.5em
+\setlength{\intextsep}{4pt}\setlength{\textfloatsep}{5pt}\setlength{\parskip}{3pt}
+
+\makepapertitle
+  {Physical Workspace Segregation, Disposable Builds, and Immutable \texttt{.SEALED} Vaults: Fail-Closed Supply-Chain Verification in ISO C17 and \texttt{Z3}}
+  {Supply-Chain Security, Immutable Vaults, SHA-256 Manifests, Constant-Time Comparison, Z3 SMT, ISO C17, ISA Gate}
+  {Local-first software supply chains frequently mix source trees, disposable build artifacts, and sealed releases under ad-hoc scripts vulnerable to path traversal, CRLF/BOM drift, dual-case hex malleability, and duplicate or truncated manifest entries. We present a zero-dependency, zero-malloc, Zero-FP ISO C17 verifier enforcing three-plane physical segregation (work, \texttt{\_build}, \texttt{\_vault}), strict canonical lowercase \texttt{LF}-terminated \texttt{SHA-256} manifest verification, branchless constant-time 256-bit equality, and strict lexicographic uniqueness. Six \texttt{Z3 5.5.0} proofs (\texttt{2 SAT + 4 UNSAT}, including an 8-byte symbolic segment-DFA proof) expose naive prefix/hex flaws and certify fail-closed path, bijection, constant-time, and uniqueness invariants. Six-class \texttt{ISA Gate v1.2} certifies \textbf{\texttt{0 FP/FMA/DIV/CHK/EVEX}} on \texttt{MSVC 19.50} and \texttt{GCC 13.3.0} with bit-identical cross-OS \texttt{FNV-64} parity (\texttt{0x9c3806791a6d587e}). On a $2{,}000$-entry manifest ($r=15$, Core~2), our TU achieves \textbf{$17.95\times$} on MSVC ($4{,}398.5\to 245.6\,\text{ns/entry}$, $\text{rIQR}=1.16\%$) and \textbf{$10.10\times$} on GCC ($2{,}207.2\to 221.4\,\text{ns/entry}$, $\text{rIQR}=1.68\%$).}
+  {Cadeias de suprimentos de software \emph{local-first} frequentemente misturam c\'odigo-fonte, artefatos descart\'aveis de compila\c{c}\~ao e arquivos selados sob scripts vulner\'aveis \`a travessia de caminhos, \`a deriva CRLF/BOM, \`a maleabilidade hexadecimal e a linhas duplicadas ou truncadas em manifestos. Apresentamos um verificador ISO C17 sem depend\^encias, sem \texttt{malloc} e Zero-FP que imp\~oe separa\c{c}\~ao f\'isica em tr\^es planos (trabalho, \texttt{\_build}, \texttt{\_vault}), an\'alise can\^onica de manifestos \texttt{SHA-256} terminados em \texttt{LF}, igualdade de 256 bits em tempo constante sem desvios e ordena\c{c}\~ao lexicogr\'afica estrita. Seis provas \texttt{Z3 5.5.0} (\texttt{2 SAT + 4 UNSAT}, incluindo prova simb\'olica de 8 bytes do aut\^omato de segmentos) exibem falhas de verificadores ing\^enuos e provam os invariantes \emph{fail-closed}. O \texttt{ISA Gate v1.2} de seis classes certifica \textbf{\texttt{0 FP/FMA/DIV/CHK/EVEX}} em \texttt{MSVC 19.50} e \texttt{GCC 13.3.0} com paridade \texttt{FNV-64} bit-id\^entica (\texttt{0x9c3806791a6d587e}). Sobre $2.000$ entradas ($r=15$, N\'ucleo~2), o n\'ucleo atinge \textbf{$17{,}95\times$} no MSVC ($4.398{,}5\to 245{,}6\,\text{ns/entrada}$, $\text{rIQR}=1{,}16\%$) e \textbf{$10{,}10\times$} no GCC ($2.207{,}2\to 221{,}4\,\text{ns/entrada}$, $\text{rIQR}=1{,}68\%$).}
+  {Licensed under CC BY 4.0. Companion MIT C17 + Z3 artifact and PT-BR edition in the same repository: \url{https://github.com/merun-labs/immutable-vault-seal-c17}.}
+
+\section{Introduction and Problem Formulation}
+Reproducible build frameworks such as SLSA~\cite{slsa2023} and in-toto~\cite{torres2019intoto} emphasize verifiable provenance, yet local engineering workstations routinely violate basic physical hygiene: compiler intermediates pollute versioned trees, manifests mix Windows CRLF with POSIX LF or UTF-8 BOMs, and naive prefix filters (\texttt{strncmp}) allow directory traversal across trust boundaries. We formalize a \emph{three-plane segregation} discipline separating editable work trees, disposable \texttt{\_build/} scratch directories, and immutable \texttt{\_vault/} release artifacts governed by a canonical \texttt{MANIFEST.sha256} and a \texttt{.SEALED} marker, implemented as a standalone Zero-FP ISO C17 translation unit.
+
+\section{Deterministic Zero-FP ISO C17 Design and \texttt{Z3 5.5.0} Proofs}
+\label{sec:design}
+Our isolated unit (\texttt{src/vault\_seal\_tu.c}) exposes four fail-closed primitives requiring $0$ heap allocations: (1)~\texttt{vs\_classify\_relpath}, scanning UTF-8 byte paths in a single $O(n)$ pass while rejecting absolute roots, UNC/backslash separators, drive colons, control bytes, empty segments (\texttt{//}), dot segments (\texttt{.}, \texttt{..}), and unapproved underscore planes; (2)~\texttt{vs\_hex\_decode32}, decoding strictly lowercase \texttt{[0-9a-f]} 64-byte digests; (3)~\texttt{vs\_ct\_eq32}, computing constant-time 256-bit equality via $((\bigvee_{i=0}^{31}(a_i \oplus b_i)) - 1) \gg 31$; and (4)~\texttt{vs\_verify\_manifest\_buf}, rejecting empty buffers, missing trailing \texttt{LF}, UTF-8 BOMs, CRLF, non-canonical separators, and unsorted or duplicate paths alongside an embedded NIST-verified \texttt{SHA-256} kernel~\cite{fips1804}.
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\refstepcounter{table}\label{tab:z3}
+{\footnotesize\textbf{Table~\thetable:} \texttt{Z3 5.5.0} formal verification suite (\texttt{verify\_vault\_z3.py}): \texttt{2 SAT + 4 UNSAT} discharged in $82.2\,\text{ms}$~\cite{demoura2008z3}.\par}
+\vspace{2pt}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{6.3cm}@{}}
+\toprule
+\# & Theorem / Defect & Status & Concrete Witness or Proven Invariant \\
+\midrule
+P1 & Naive prefix bypass & \texttt{SAT} & \texttt{\_vault/..} fools \texttt{strncmp(\_vault/,7)} \\
+P2 & Dual-case hex malleability & \texttt{SAT} & \texttt{'d'} $\neq$ \texttt{'D'} both decode to nibble $13$ \\
+P3 & Branchless hex bijection & \texttt{UNSAT} & Unsigned mask bijective on \texttt{[0-9a-f]}$\to[0,\,15]$; $-1$ else \\
+P4 & Constant-time 256-bit eq & \texttt{UNSAT} & $(((\bigvee_i a_i\oplus b_i)-1)\gg 31)=1 \iff \forall i,\, a_i=b_i$ \\
+P5 & 8-byte symbolic segment DFA & \texttt{UNSAT} & 0 bypasses for root, UNC, \texttt{:}, ctrl, \texttt{//}, \texttt{.}/\texttt{..}, rogue \texttt{\_} \\
+P6 & Strict order uniqueness & \texttt{UNSAT} & $a<b<c$ implies pairwise distinct canonical rows \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\par\smallskip
+
+\noindent\textbf{Six-Class Static \texttt{ISA Gate v1.2} and Cross-OS Bit-Exact Parity.} Compiling the isolated translation unit (\path{src/vault_seal_tu.c}) under \texttt{MSVC 19.50} (\texttt{/O2 /std:c17 /W4 /WX /fp:precise}) and \texttt{GCC 13.3.0} (\texttt{-O2 -std=c17 -Wall -Wextra -Werror -ffp-contract=off}) produced zero warnings and passed our six-class static disassembly audit~\cite{morbeck2026znd06} (\texttt{dumpbin /disasm} and \texttt{objdump -d -M intel}): \textbf{\texttt{0 FP / 0 FMA / 0 DIV / 0 CHK / 0 EVEX}} on both toolchains ($n_{\mathrm{ABI}}=8/8$ untyped 128-bit XMM moves; complete \texttt{.text} footprint across 11 C functions (9 ELF symbols post-inlining on GCC): $5{,}434\,\text{B}$ MSVC, $4{,}967\,\text{B}$ GCC; $0$ heap allocations inside the TU). Across Windows~11 and Linux~WSL2 on identical AMD Zen~2 silicon, all \texttt{L2} adversarial/fuzz self-tests passed and the deterministic output hash matched bit-for-bit (\texttt{FNV-64} \path{0x9c3806791a6d587e}).
+
+
+\section{Cross-OS ABBA Evaluation and Microarchitectural Analysis}
+\label{sec:eval}
+We benchmarked our zero-malloc verifier against a conventional C baseline (\texttt{sscanf} + per-line \texttt{malloc} + \texttt{strstr} + \texttt{strcmp}) on a deterministic $2{,}000$-entry canonical manifest ($182{,}000\,\text{B}$, $25$ passes per ABBA half-block, $r=15$, Core~2). Adversarial self-tests confirmed \texttt{12/12} plane classifications, NIST \texttt{SHA-256} (\texttt{abc}) exactness, \texttt{8/8} fail-closed rejections (BOM, CRLF, uppercase hex, single-space, unsorted, duplicate, empty manifest, and missing trailing \texttt{LF}), and \texttt{10,000/10,000} \texttt{L2} mutation-fuzz rejections. Eliminating \texttt{sscanf} locale overhead, per-nibble branches, and per-line heap churn cuts median latency from $4{,}398.5$ to $245.6\,\text{ns/entry}$ on MSVC (\textbf{$17.95\times$}, worst block $260.8\,\text{ns}$) and from $2{,}207.2$ to $221.4\,\text{ns/entry}$ on GCC (\textbf{$10.10\times$}, worst block $247.4\,\text{ns}$), sustaining $4.1$--$4.5\,\text{M entries/s}$ on one thread.
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\refstepcounter{table}\label{tab:abba}
+{\footnotesize\textbf{Table~\thetable:} Cross-OS ABBA paired evaluation ($r{=}15$, Core~2, AMD Ryzen 9 3950X Zen~2; exact $2^{15}$ Wilcoxon $p{=}6.10\times 10^{-5}$, $|\delta|{=}1.00$).\par}
+\vspace{2pt}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Toolchain / OS & Base \texttt{p50} & Cand \texttt{p50} & Cand \texttt{max} & Median Ratio & 95\% Boot.\ CI & rIQR & \texttt{.text} (B) \\
+\midrule
+\texttt{MSVC 19.50} (Win 11) & $4{,}398.54$ & $245.62$ & $260.82$ & \textbf{$17.95\times$} & $[17.88,\,18.01]$ & $1.16\%$ & $5{,}434$ \\
+\texttt{GCC 13.3.0} (WSL2) & $2{,}207.23$ & $221.37$ & $247.41$ & \textbf{$10.10\times$} & $[9.97,\,10.14]$ & $1.68\%$ & $4{,}967$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\par\smallskip
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[font=\footnotesize\bfseries,anchor=west] at (0,35.0) {Cross-OS ABBA Median Latency (ns/entry, lower is better; AMD Zen~2, $r=15$)};
+  \draw[gray!60,thin] (0,6) -- (110,6);
+  \draw[gray!60,thin] (0,6) -- (0,30);
+  \fill[gray!65!black] (12,6) rectangle (28,27.5);
+  \node[font=\scriptsize,anchor=south] at (20,27.9) {4,398.5};
+  \fill[blue!65!black] (31,6) rectangle (47,7.2);
+  \node[font=\scriptsize,anchor=south] at (39,7.6) {245.6};
+  \node[font=\scriptsize,anchor=north] at (29.5,5.2) {MSVC 19.50 (Win 11)};
+
+  \fill[gray!65!black] (64,6) rectangle (80,16.79);
+  \node[font=\scriptsize,anchor=south] at (72,17.19) {2,207.2};
+  \fill[teal!70!black] (82,6) rectangle (98,7.08);
+  \node[font=\scriptsize,anchor=south] at (90,7.48) {221.4};
+  \node[font=\scriptsize,anchor=north] at (81.0,5.2) {GCC 13.3.0 (WSL2)};
+
+  \fill[gray!65!black] (113,25) rectangle (117,28); \node[font=\scriptsize,anchor=west] at (118,26.5) {Baseline};
+  \fill[blue!65!black] (113,19) rectangle (117,22); \node[font=\scriptsize,anchor=west] at (118,20.5) {Zero-FP C17 (MSVC)};
+  \fill[teal!70!black] (113,13) rectangle (117,16); \node[font=\scriptsize,anchor=west] at (118,14.5) {Zero-FP C17 (GCC)};
+\end{tikzpicture}}
+\vspace{1pt}
+\refstepcounter{figure}\label{fig:abba}
+{\footnotesize\textbf{Figure~\thefigure:} Paired median latency (ns/entry) comparing baseline vs.\ isolated Zero-FP ISO C17 TU across both toolchains on Zen~2.\par}
+\end{minipage}
+\par\smallskip
+
+\section{Related Work, Threats to Validity, and Artifact Appendix}
+\noindent\textbf{Related Work.} SLSA~\cite{slsa2023} and in-toto~\cite{torres2019intoto} specify supply-chain attestations at the CI/CD layer, while \texttt{sha256sum} checks hashes without enforcing three-plane segregation, BOM/CRLF rejection, or lexicographic uniqueness. Our contribution pairs a zero-allocation C17 verifier with SMT-discharged DFA canonicalization invariants and six-class static ISA auditability~\cite{morbeck2026znd06}.
+
+\noindent\textbf{Threats to Validity.}
+\textbf{Construct:} Measurements evaluate deterministic in-memory kernel latency, worst-case block tails (\texttt{max}), bit-exact parity, and SMT invariants rather than disk or network I/O.
+\textbf{Internal:} Windows DPC/DVFS jitter and WSL2 virtualized timer overhead are controlled via palindromic ABBA interleaving ($r=15$), Core~2 affinity, adequate batch windows, and anti-DCE checksum sinks~\cite{hoefler2015scientific,morbeck2026znd01,morbeck2026znd03}.
+\textbf{External:} Both toolchains ran on AMD Zen~2 x86-64; ARM64/RISC-V scalar latencies may differ while integer parity remains identical by ISO C17 semantics.
+\textbf{Conclusion:} Non-parametric Bootstrap CIs ($B=4{,}000$), exact $2^{15}$ Wilcoxon signed-rank $p$-values on $\ln(B_i/C_i)$, and Cliff's $\delta$ require zero Gaussian assumptions; all cross-compiler and OS dispersion trade-offs are reported verbatim.
+
+{\raggedright\noindent\textbf{Artifact Appendix (AEC).} MIT repository: \url{https://github.com/merun-labs/immutable-vault-seal-c17}. Includes \path{src/vault_seal_tu.c}, \path{src/bench_vault.c}, \path{verify_vault_z3.py}, \path{Makefile}, \path{build_msvc.bat}, and archived assembly/statistical logs in \path{results/}. Single-command reproduction (\texttt{make test} on Linux, \path{build_msvc.bat} on Windows; requires \texttt{z3-solver}) finishes in $< 30\,\text{s}$, verifying all six \texttt{Z3} proofs (Table~\ref{tab:z3}), the \texttt{L2} adversarial/fuzz suites, the $15$ paired ABBA runs underlying Table~2 and Figure~\ref{fig:abba}, and bit-exact \texttt{FNV-64} parity (\path{0x9c3806791a6d587e}).\par}
+
+\begin{thebibliography}{9}
+\footnotesize\setlength{\itemsep}{1pt}
+\bibitem{demoura2008z3} L.~de~Moura and N.~Bj{\o}rner, ``Z3: An Efficient SMT Solver,'' in \emph{Proc.\ TACAS}, LNCS 4963, pp.~337--340, 2008.
+\bibitem{hoefler2015scientific} T.~Hoefler and R.~Belli, ``Scientific Benchmarking of Parallel Computing Systems: Twelve Ways to Tell the Masses When Reporting Performance Results,'' in \emph{Proc.\ ACM/IEEE SC15}, pp.~1--12, 2015.
+\bibitem{morbeck2026znd01} R.~Morbeck, ``An Adversarial Benchmarking Protocol for Low-Level C/SIMD Systems,'' Merun Labs, Technical Preprint ZND-01, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25294442}{\texttt{10.5281/zenodo.25294442}}.
+\bibitem{morbeck2026znd03} R.~Morbeck, ``Statistical Reproducibility Under OS Scheduler Noise: Quantifying Core Affinity, Tail Latencies (p50/p99 vs.\ IQR), and Parametric Breakdown Across Windows and Linux,'' Merun Labs, Technical Preprint ZND-03, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25305914}{\texttt{10.5281/zenodo.25305914}}.
+\bibitem{morbeck2026znd06} R.~Morbeck, ``Static Assembly Gates (ISA Gates) for Bit-Exact Reproducibility in Zero-FP C17 Libraries,'' Merun Labs, Technical Preprint ZND-06, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25294687}{\texttt{10.5281/zenodo.25294687}}.
+\bibitem{slsa2023} OpenSSF, ``Supply-chain Levels for Software Artifacts (SLSA) Specification v1.0,'' Linux Foundation, 2023.
+\bibitem{torres2019intoto} S.~Torres-Arias, H.~Afzali, T.~K.~Kuppusamy, R.~Curtmola, and J.~Cappos, ``in-toto: Providing farm-to-table guarantees for bits and bytes,'' in \emph{Proc.\ 28th USENIX Security Symp.}, pp.~1393--1410, 2019.
+\bibitem{fips1804} NIST, ``Secure Hash Standard (SHS),'' FIPS PUB 180-4, U.S.\ Department of Commerce, 2015.
+\end{thebibliography}
+\end{document}

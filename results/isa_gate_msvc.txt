@@ -1,0 +1,9 @@
+ISA Gate v1.2 — MSVC 19.50.35729 (/O2 /std:c17 /W4 /WX /fp:precise) — src/vault_seal_tu.c
+funcs=11 text_bytes=5434 rdata_bytes=256 insns=1632
+FP=0
+FMA=0
+DIV=0
+CHK=0
+ABI=8
+EVEX=0
+verdict=PASS

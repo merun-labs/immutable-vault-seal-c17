@@ -1,0 +1,95 @@
+{
+  "code": "ZND-18",
+  "slug": "immutable-vault-seal-c17",
+  "z3_lines": [
+    "Z3_VERSION=5.5.0 ELAPSED_MS=82.2",
+    "  P1 | SAT   | Naive prefix bypass                | witness='_vault/..' accepted by strncmp('_vault/',7)",
+    "  P2 | SAT   | Dual-case hex malleability         | 'd' != 'D' both decode to nibble 13",
+    "  P3 | UNSAT | Branchless lowercase hex bijection | Exact C17 mask decoder bijective on [0-9a-f] -> 0..15; -1 elsewhere",
+    "  P4 | UNSAT | Constant-time 256-bit equality     | ((OR_i(a_i^b_i) - 1) >> 31) == 1 <-> forall i, a_i == b_i",
+    "  P5 | UNSAT | Fail-closed path sanitizer         | 8-byte symbolic DFA: 0 bypasses for root/UNC/':'/ctrl/'//'/'..'/. /rogue '_'",
+    "  P6 | UNSAT | Strict order uniqueness            | a < b < c implies pairwise distinct & canonical unique manifest",
+    "Z3_SUITE_PASS=6/6 (2 SAT + 4 UNSAT)"
+  ],
+  "msvc": {
+    "fnv64": "0x9c3806791a6d587e",
+    "text_bytes": 5434,
+    "rdata_bytes": 256,
+    "funcs": 11,
+    "isa": {
+      "FP": 0,
+      "FMA": 0,
+      "DIV": 0,
+      "CHK": 0,
+      "ABI": 8,
+      "EVEX": 0,
+      "INSNS": 1632
+    },
+    "meta": [
+      "ADVERSARIAL_PLANE=12/12 SHA256_NIST=1 FAILCLOSED_MANIFEST=8/8 FUZZ_L2=10000/10000",
+      "PARITY_OK entries=2000 bytes=182000 fnv64=0x9c3806791a6d587e"
+    ],
+    "stats": {
+      "n": 15,
+      "base_med_ns": 4398.54,
+      "base_p95_ns": 4541.72,
+      "base_max_ns": 4541.72,
+      "cand_med_ns": 245.62,
+      "cand_p95_ns": 260.82,
+      "cand_max_ns": 260.82,
+      "cand_riqr_pct": 1.2051135900985295,
+      "base_riqr_pct": 1.6189462867224134,
+      "speedup_med": 17.94721960414703,
+      "ratio_min": 17.11870255348516,
+      "ratio_max": 18.377857807631614,
+      "riqr_pct": 1.1607253712314076,
+      "ci95_lo": 17.88101810505805,
+      "ci95_hi": 18.008245089321804,
+      "pos": 15,
+      "neg": 0,
+      "cliff_delta": 1.0,
+      "wilcoxon_w_pos": 120.0,
+      "p_exact": 6.103515625e-05
+    }
+  },
+  "gcc": {
+    "fnv64": "0x9c3806791a6d587e",
+    "text_bytes": 4967,
+    "funcs": 9,
+    "isa": {
+      "FP": 0,
+      "FMA": 0,
+      "DIV": 0,
+      "CHK": 0,
+      "ABI": 8,
+      "EVEX": 0,
+      "INSNS": 1098
+    },
+    "meta": [
+      "ADVERSARIAL_PLANE=12/12 SHA256_NIST=1 FAILCLOSED_MANIFEST=8/8 FUZZ_L2=10000/10000",
+      "PARITY_OK entries=2000 bytes=182000 fnv64=0x9c3806791a6d587e"
+    ],
+    "stats": {
+      "n": 15,
+      "base_med_ns": 2207.23,
+      "base_p95_ns": 2379.82,
+      "base_max_ns": 2379.82,
+      "cand_med_ns": 221.37,
+      "cand_p95_ns": 247.41,
+      "cand_max_ns": 247.41,
+      "cand_riqr_pct": 3.7448615440213184,
+      "base_riqr_pct": 2.9833773553277143,
+      "speedup_med": 10.097483850566924,
+      "ratio_min": 8.889778101127684,
+      "ratio_max": 10.167698420031414,
+      "riqr_pct": 1.6845726776011969,
+      "ci95_lo": 9.970004391743522,
+      "ci95_hi": 10.140103845815366,
+      "pos": 15,
+      "neg": 0,
+      "cliff_delta": 1.0,
+      "wilcoxon_w_pos": 120.0,
+      "p_exact": 6.103515625e-05
+    }
+  }
+}

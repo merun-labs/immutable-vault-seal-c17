@@ -1,0 +1,127 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[ptbr]{merun_paper}
+
+\papercode{ZND-18}
+\paperversion{v1.0}
+\paperdate{29 de dezembro de 2026}
+\paperdoi{Artefato v1.0 $\cdot$ ORCID: 0009-0009-8291-4263}
+\papersubtitle{Isolamento de Tr\^es Planos, Compara\c{c}\~ao Constante de Resumos, Provas \texttt{Z3} e Desempenho ABBA Inter-SO}
+
+\begin{document}
+\emergencystretch=2.5em
+\setlength{\intextsep}{4pt}\setlength{\textfloatsep}{5pt}\setlength{\parskip}{3pt}
+
+\makepapertitle
+  {Separa\c{c}\~ao F\'isica de Trabalho, Builds Descart\'aveis e Cofres Imut\'aveis \texttt{.SEALED}: Verifica\c{c}\~ao Fail-Closed de Cadeia de Suprimentos em ISO C17 e \texttt{Z3}}
+  {Seguran\c{c}a de Cadeia de Suprimentos, Cofres Imut\'aveis, Manifestos SHA-256, Tempo Constante, Z3 SMT, ISO C17, ISA Gate}
+  {Local-first software supply chains frequently mix source trees, disposable build artifacts, and sealed releases under ad-hoc scripts vulnerable to path traversal, CRLF/BOM drift, dual-case hex malleability, and duplicate or truncated manifest entries. We present a zero-dependency, zero-malloc, Zero-FP ISO C17 verifier enforcing three-plane physical segregation (work, \texttt{\_build}, \texttt{\_vault}), strict canonical lowercase \texttt{LF}-terminated \texttt{SHA-256} manifest verification, branchless constant-time 256-bit equality, and strict lexicographic uniqueness. Six \texttt{Z3 5.5.0} proofs (\texttt{2 SAT + 4 UNSAT}, including an 8-byte symbolic segment-DFA proof) expose naive prefix/hex flaws and certify fail-closed path, bijection, constant-time, and uniqueness invariants. Six-class \texttt{ISA Gate v1.2} certifies \textbf{\texttt{0 FP/FMA/DIV/CHK/EVEX}} on \texttt{MSVC 19.50} and \texttt{GCC 13.3.0} with bit-identical cross-OS \texttt{FNV-64} parity (\texttt{0x9c3806791a6d587e}). On a $2{,}000$-entry manifest ($r=15$, Core~2), our TU achieves \textbf{$17.95\times$} on MSVC ($4{,}398.5\to 245.6\,\text{ns/entry}$, $\text{rIQR}=1.16\%$) and \textbf{$10.10\times$} on GCC ($2{,}207.2\to 221.4\,\text{ns/entry}$, $\text{rIQR}=1.68\%$).}
+  {Cadeias de suprimentos de software \emph{local-first} frequentemente misturam c\'odigo-fonte, artefatos descart\'aveis de compila\c{c}\~ao e arquivos selados sob scripts vulner\'aveis \`a travessia de caminhos, \`a deriva CRLF/BOM, \`a maleabilidade hexadecimal e a linhas duplicadas ou truncadas em manifestos. Apresentamos um verificador ISO C17 sem depend\^encias, sem \texttt{malloc} e Zero-FP que imp\~oe separa\c{c}\~ao f\'isica em tr\^es planos (trabalho, \texttt{\_build}, \texttt{\_vault}), an\'alise can\^onica de manifestos \texttt{SHA-256} terminados em \texttt{LF}, igualdade de 256 bits em tempo constante sem desvios e ordena\c{c}\~ao lexicogr\'afica estrita. Seis provas \texttt{Z3 5.5.0} (\texttt{2 SAT + 4 UNSAT}, incluindo prova simb\'olica de 8 bytes do aut\^omato de segmentos) exibem falhas de verificadores ing\^enuos e provam os invariantes \emph{fail-closed}. O \texttt{ISA Gate v1.2} de seis classes certifica \textbf{\texttt{0 FP/FMA/DIV/CHK/EVEX}} em \texttt{MSVC 19.50} e \texttt{GCC 13.3.0} com paridade \texttt{FNV-64} bit-id\^entica (\texttt{0x9c3806791a6d587e}). Sobre $2.000$ entradas ($r=15$, N\'ucleo~2), o n\'ucleo atinge \textbf{$17{,}95\times$} no MSVC ($4.398{,}5\to 245{,}6\,\text{ns/entrada}$, $\text{rIQR}=1{,}16\%$) e \textbf{$10{,}10\times$} no GCC ($2.207{,}2\to 221{,}4\,\text{ns/entrada}$, $\text{rIQR}=1{,}68\%$).}
+  {Licenciado sob CC BY 4.0. Artefato complementar MIT em C17 + Z3 e edi\c{c}\~ao EN no mesmo reposit\'orio: \url{https://github.com/merun-labs/immutable-vault-seal-c17}.}
+
+\section{Introdu\c{c}\~ao e Formula\c{c}\~ao do Problema}
+Modelos de cadeia de suprimentos como SLSA~\cite{slsa2023} e in-toto~\cite{torres2019intoto} exigem proveni\^encia verific\'avel, mas esta\c{c}\~oes locais frequentemente quebram a higiene f\'isica b\'asica: artefatos tempor\'arios poluem \'arvores versionadas, manifestos misturam CRLF com LF ou BOM UTF-8, e filtros ing\^enuos de prefixo (\texttt{strncmp}) permitem travessia entre fronteiras de confian\c{c}a. Formalizamos a disciplina de \emph{separa\c{c}\~ao em tr\^es planos} isolando trabalho edit\'avel, diret\'orios descart\'aveis \texttt{\_build/} e cofres imut\'aveis \texttt{\_vault/} regidos por \texttt{MANIFEST.sha256} can\^onico e marcador \texttt{.SEALED}, implementada em unidade de tradu\c{c}\~ao ISO C17 Zero-FP.
+
+\section{Projeto Determin\'istico ISO C17 Zero-FP e Provas \texttt{Z3 5.5.0}}
+\label{sec:design}
+Nossa unidade isolada (\texttt{src/vault\_seal\_tu.c}) exp\~oe quatro primitivas \emph{fail-closed} com $0$ aloca\c{c}\~oes de \emph{heap}: (1)~\texttt{vs\_classify\_relpath}, que classifica caminhos em passagem \'unica $O(n)$ rejeitando ra\'izes absolutas, barras invertidas/UNC, dois-pontos de unidade, bytes de controle, segmentos vazios (\texttt{//}), segmentos \texttt{.}/\texttt{..} e planos desconhecidos com sublinhado; (2)~\texttt{vs\_hex\_decode32}, restrito a 64 d\'igitos hexadecimais min\'usculos \texttt{[0-9a-f]}; (3)~\texttt{vs\_ct\_eq32}, igualdade constante de 256 bits via $((\bigvee_{i=0}^{31}(a_i \oplus b_i)) - 1) \gg 31$; e (4)~\texttt{vs\_verify\_manifest\_buf}, rejeitando manifestos vazios, aus\^encia de \texttt{LF} final, BOM, CRLF, separador incorreto e caminhos fora de ordem ou duplicados, acompanhada de n\'ucleo \texttt{SHA-256} validado contra o vetor NIST~\cite{fips1804}.
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\refstepcounter{table}\label{tab:z3}
+{\footnotesize\textbf{Tabela~\thetable:} Su\'ite de verifica\c{c}\~ao formal \texttt{Z3 5.5.0} (\texttt{verify\_vault\_z3.py}): \texttt{2 SAT + 4 UNSAT} em $82{,}2\,\text{ms}$~\cite{demoura2008z3}.\par}
+\vspace{2pt}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{6.3cm}@{}}
+\toprule
+\# & Teorema / Defeito & Estado & Testemunha Concreta ou Invariante Provado \\
+\midrule
+P1 & Bypass de prefixo ing\^enuo & \texttt{SAT} & \texttt{\_vault/..} engana \texttt{strncmp(\_vault/,7)} \\
+P2 & Maleabilidade hex mai\'usc. & \texttt{SAT} & \texttt{'d'} $\neq$ \texttt{'D'} decodificam o mesmo valor $13$ \\
+P3 & Bije\c{c}\~ao hex sem desvios & \texttt{UNSAT} & M\'ascara bijetiva em \texttt{[0-9a-f]}$\to[0;\,15]$; $-1$ fora \\
+P4 & Igualdade constante 256 b & \texttt{UNSAT} & $(((\bigvee_i a_i\oplus b_i)-1)\gg 31)=1 \iff \forall i,\, a_i=b_i$ \\
+P5 & DFA simb\'olico de 8 bytes & \texttt{UNSAT} & 0 bypasses p/ raiz, UNC, \texttt{:}, ctrl, \texttt{//}, \texttt{.}/\texttt{..} e \texttt{\_} inv\'alido \\
+P6 & Unicidade por ordem estrita & \texttt{UNSAT} & $a<b<c$ garante linhas distintas e can\^onicas \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\par\smallskip
+
+\noindent\textbf{\texttt{ISA Gate v1.2} Est\'atico de Seis Classes e Paridade Bit a Bit Inter-SO.} A compila\c{c}\~ao da unidade de tradu\c{c}\~ao isolada (\path{src/vault_seal_tu.c}) sob \texttt{MSVC 19.50} (\texttt{/O2 /std:c17 /W4 /WX /fp:precise}) e \texttt{GCC 13.3.0} (\texttt{-O2 -std=c17 -Wall -Wextra -Werror -ffp-contract=off}) concluiu com zero avisos e passou na auditoria est\'atica de seis classes~\cite{morbeck2026znd06} (\texttt{dumpbin /disasm} e \texttt{objdump -d -M intel}): \textbf{\texttt{0 FP / 0 FMA / 0 DIV / 0 CHK / 0 EVEX}} em ambos os compiladores ($n_{\mathrm{ABI}}=8/8$ movimenta\c{c}\~oes inteiras de 128 bits; pegada total \texttt{.text} nas 11 fun\c{c}\~oes C (9 s\'imbolos ELF ap\'os \emph{inlining} no GCC): $5.434\,\text{B}$ MSVC, $4.967\,\text{B}$ GCC; $0$ aloca\c{c}\~oes de \emph{heap} na TU). Entre Windows~11 e Linux~WSL2 no mesmo sil\'icio AMD Zen~2, todos os autotestes adversariais/\emph{fuzz} \texttt{L2} passaram e o resumo determin\'istico coincidiu bit a bit (\texttt{FNV-64} \path{0x9c3806791a6d587e}).
+
+
+\section{Avalia\c{c}\~ao ABBA Inter-SO e An\'alise Microarquitetural}
+\label{sec:eval}
+Avaliamos nosso verificador sem \texttt{malloc} contra uma refer\^encia convencional em C (\texttt{sscanf} + \texttt{malloc} por linha + \texttt{strstr} + \texttt{strcmp}) sobre um manifesto can\^onico determin\'istico de $2.000$ entradas ($182.000\,\text{B}$, $25$ passagens por meio-bloco ABBA, $r=15$, N\'ucleo~2). Os autotestes adversariais certificaram \texttt{12/12} classifica\c{c}\~oes de plano, exatid\~ao no vetor NIST \texttt{SHA-256} (\texttt{abc}), \texttt{8/8} rejei\c{c}\~oes \emph{fail-closed} (BOM, CRLF, hex mai\'usculo, espa\c{c}o simples, fora de ordem, duplicata, manifesto vazio e linha sem \texttt{LF} final) e \texttt{10.000/10.000} rejei\c{c}\~oes de \emph{fuzzing} \texttt{L2}. Eliminar \texttt{sscanf}, desvios por \emph{nibble} e aloca\c{c}\~oes por linha reduz a lat\^encia mediana de $4.398{,}5$ para $245{,}6\,\text{ns/entrada}$ no MSVC (\textbf{$17{,}95\times$}, pior bloco $260{,}8\,\text{ns}$) e de $2.207{,}2$ para $221{,}4\,\text{ns/entrada}$ no GCC (\textbf{$10{,}10\times$}, pior bloco $247{,}4\,\text{ns}$), sustentando $4{,}1$--$4{,}5\,\text{M entradas/s}$ em uma \emph{thread}.
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\refstepcounter{table}\label{tab:abba}
+{\footnotesize\textbf{Tabela~\thetable:} Avalia\c{c}\~ao pareada ABBA inter-SO ($r{=}15$, N\'ucleo~2, AMD Ryzen 9 3950X Zen~2; Wilcoxon exato $2^{15}$ $p{=}6{,}10\times 10^{-5}$, $|\delta|{=}1{,}00$).\par}
+\vspace{2pt}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Compilador / SO & Base \texttt{p50} & Cand \texttt{p50} & Cand \texttt{max} & Raz\~ao Med. & IC 95\% Boot. & rIQR & \texttt{.text} (B) \\
+\midrule
+\texttt{MSVC 19.50} (Win 11) & $4.398{,}54$ & $245{,}62$ & $260{,}82$ & \textbf{$17{,}95\times$} & $[17{,}88;\,18{,}01]$ & $1{,}16\%$ & $5.434$ \\
+\texttt{GCC 13.3.0} (WSL2) & $2.207{,}23$ & $221{,}37$ & $247{,}41$ & \textbf{$10{,}10\times$} & $[9{,}97;\,10{,}14]$ & $1{,}68\%$ & $4.967$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\par\smallskip
+
+\par\smallskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[font=\footnotesize\bfseries,anchor=west] at (0,35.0) {Lat\^encia Mediana ABBA Inter-SO (ns/entrada, menor \'e melhor; AMD Zen~2, $r=15$)};
+  \draw[gray!60,thin] (0,6) -- (110,6);
+  \draw[gray!60,thin] (0,6) -- (0,30);
+  \fill[gray!65!black] (12,6) rectangle (28,27.5);
+  \node[font=\scriptsize,anchor=south] at (20,27.9) {4.398,5};
+  \fill[blue!65!black] (31,6) rectangle (47,7.2);
+  \node[font=\scriptsize,anchor=south] at (39,7.6) {245,6};
+  \node[font=\scriptsize,anchor=north] at (29.5,5.2) {MSVC 19.50 (Win 11)};
+
+  \fill[gray!65!black] (64,6) rectangle (80,16.79);
+  \node[font=\scriptsize,anchor=south] at (72,17.19) {2.207,2};
+  \fill[teal!70!black] (82,6) rectangle (98,7.08);
+  \node[font=\scriptsize,anchor=south] at (90,7.48) {221,4};
+  \node[font=\scriptsize,anchor=north] at (81.0,5.2) {GCC 13.3.0 (WSL2)};
+
+  \fill[gray!65!black] (113,25) rectangle (117,28); \node[font=\scriptsize,anchor=west] at (118,26.5) {Refer\^encia};
+  \fill[blue!65!black] (113,19) rectangle (117,22); \node[font=\scriptsize,anchor=west] at (118,20.5) {Zero-FP C17 (MSVC)};
+  \fill[teal!70!black] (113,13) rectangle (117,16); \node[font=\scriptsize,anchor=west] at (118,14.5) {Zero-FP C17 (GCC)};
+\end{tikzpicture}}
+\vspace{1pt}
+\refstepcounter{figure}\label{fig:abba}
+{\footnotesize\textbf{Figura~\thefigure:} Lat\^encia mediana pareada (ns/entrada) comparando a refer\^encia frente \`a TU ISO C17 Zero-FP isolada nos dois compiladores.\par}
+\end{minipage}
+\par\smallskip
+
+\section{Trabalhos Relacionados, Amea\c{c}as \`a Validade e Artefato}
+\noindent\textbf{Trabalhos Relacionados.} SLSA~\cite{slsa2023} e in-toto~\cite{torres2019intoto} especificam atesta\c{c}\~oes de cadeia de suprimentos em CI/CD, enquanto \texttt{sha256sum} confere resumos sem impor separa\c{c}\~ao de planos, rejei\c{c}\~ao de BOM/CRLF ou unicidade lexicogr\'afica. Nossa contribui\c{c}\~ao combina um verificador C17 sem aloca\c{c}\~ao com invariantes DFA provados em SMT e auditoria est\'atica de seis classes~\cite{morbeck2026znd06}.
+
+\noindent\textbf{Amea\c{c}as \`a Validade.}
+\textbf{Construto:} As medidas avaliam lat\^encia determin\'istica em mem\'oria, caudas de pior bloco (\texttt{max}), paridade bit a bit e invariantes SMT, n\~ao E/S de disco ou rede.
+\textbf{Interna:} Ru\'ido DPC/DVFS do Windows e sobrecarga do rel\'ogio virtualizado no WSL2 s\~ao controlados por intercala\c{c}\~ao palindr\^omica ABBA ($r=15$), afinidade ao N\'ucleo~2, janelas de lote dimensionadas e barreiras anti-DCE~\cite{hoefler2015scientific,morbeck2026znd01,morbeck2026znd03}.
+\textbf{Externa:} Ambos os compiladores executaram sobre AMD Zen~2 x86-64; lat\^encias escalares em ARM64/RISC-V podem variar mantendo-se id\^entica a paridade inteira pela sem\^antica ISO C17.
+\textbf{Conclus\~ao:} ICs Bootstrap n\~ao param\'etricos ($B=4.000$), valores-$p$ exatos ($2^{15}$) de Wilcoxon sobre $\ln(B_i/C_i)$ e $\delta$ de Cliff dispensam hip\'oteses gaussianas; todas as dispers\~oes entre compiladores e sistemas operacionais s\~ao relatadas integralmente.
+
+{\raggedright\noindent\textbf{Ap\^endice de Artefato (AEC).} Reposit\'orio MIT: \url{https://github.com/merun-labs/immutable-vault-seal-c17}. Cont\'em \path{src/vault_seal_tu.c}, \path{src/bench_vault.c}, \path{verify_vault_z3.py}, \path{Makefile}, \path{build_msvc.bat} e logs est\'aticos/estat\'isticos em \path{results/}. A reprodu\c{c}\~ao em comando \'unico (\texttt{make test} no Linux, \path{build_msvc.bat} no Windows; requer \texttt{z3-solver}) conclui em $< 30\,\text{s}$, verificando os seis teoremas \texttt{Z3} (Tabela~\ref{tab:z3}), os autotestes adversariais/\emph{fuzz} \texttt{L2}, os $15$ pares ABBA da Tabela~2 e da Figura~\ref{fig:abba}, e a paridade \texttt{FNV-64} (\path{0x9c3806791a6d587e}).\par}
+
+\begin{thebibliography}{9}
+\footnotesize\setlength{\itemsep}{1pt}
+\bibitem{demoura2008z3} L.~de~Moura e N.~Bj{\o}rner, ``Z3: An Efficient SMT Solver'', em \emph{Proc.\ TACAS}, LNCS 4963, pp.~337--340, 2008.
+\bibitem{hoefler2015scientific} T.~Hoefler e R.~Belli, ``Scientific Benchmarking of Parallel Computing Systems: Twelve Ways to Tell the Masses When Reporting Performance Results'', em \emph{Proc.\ ACM/IEEE SC15}, pp.~1--12, 2015.
+\bibitem{morbeck2026znd01} R.~Morbeck, ``Um Protocolo Adversarial de Auditoria de Benchmarks para Sistemas C/SIMD de Baixo N\'ivel'', Merun Labs, Preprint T\'ecnico ZND-01, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25294442}{\texttt{10.5281/zenodo.25294442}}.
+\bibitem{morbeck2026znd03} R.~Morbeck, ``Reprodutibilidade Estat\'istica sob Ru\'ido de Escalonador: Afinidade de N\'ucleo, Caudas (p50/p99 vs.\ IQR) e Colapso Param\'etrico entre Windows e Linux'', Merun Labs, Preprint T\'ecnico ZND-03, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25305914}{\texttt{10.5281/zenodo.25305914}}.
+\bibitem{morbeck2026znd06} R.~Morbeck, ``Port\~oes Est\'aticos de Assembly (ISA Gates) para Reprodutibilidade Bit-Exata em Bibliotecas C17 Zero-FP'', Merun Labs, Preprint T\'ecnico ZND-06, 2026. DOI: \href{https://doi.org/10.5281/zenodo.25294687}{\texttt{10.5281/zenodo.25294687}}.
+\bibitem{slsa2023} OpenSSF, ``Supply-chain Levels for Software Artifacts (SLSA) Specification v1.0'', Linux Foundation, 2023.
+\bibitem{torres2019intoto} S.~Torres-Arias, H.~Afzali, T.~K.~Kuppusamy, R.~Curtmola e J.~Cappos, ``in-toto: Providing farm-to-table guarantees for bits and bytes'', em \emph{Proc.\ 28th USENIX Security Symp.}, pp.~1393--1410, 2019.
+\bibitem{fips1804} NIST, ``Secure Hash Standard (SHS)'', FIPS PUB 180-4, U.S.\ Department of Commerce, 2015.
+\end{thebibliography}
+\end{document}
